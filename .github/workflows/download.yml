@@ -1,0 +1,44 @@
+name: VGMTrans Source Pack
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clone VGMTrans
+        run: |
+          git clone --no-checkout https://github.com/vgmtrans/vgmtrans.git vgmtrans-cf8eddb
+          cd vgmtrans-cf8eddb
+          git checkout cf8eddb
+          git submodule update --init --recursive
+
+      - name: Verify source and dependencies
+        run: |
+          cd vgmtrans-cf8eddb
+          git rev-parse HEAD | tee COMMIT.txt
+          git submodule status --recursive | tee SUBMODULES.txt
+          if grep -Eq '^[+U-]' SUBMODULES.txt; then
+            exit 1
+          fi
+
+      - name: Create ZIP
+        run: |
+          mkdir -p out
+          zip -q -r out/vgmtrans-cf8eddb-recursive.zip vgmtrans-cf8eddb -x '*/.git' '*/.git/*'
+          unzip -tq out/vgmtrans-cf8eddb-recursive.zip
+          sha256sum out/vgmtrans-cf8eddb-recursive.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vgmtrans-cf8eddb-recursive
+          path: out/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
